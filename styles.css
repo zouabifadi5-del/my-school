@@ -19,3 +19,18 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:11px 16px
 table{width:100%;border-collapse:collapse;background:white}th,td{text-align:right;padding:12px;border-bottom:1px solid #e8edf2;font-size:14px}th{background:#f4f7fa;color:#52677d}
 @media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(3,1fr)}.page-head{align-items:flex-start;flex-direction:column}.toolbar{align-items:stretch;flex-direction:column}.toolbar input{max-width:none}.card{padding:17px}main{padding-top:22px}}
 @media(max-width:420px){.grid{grid-template-columns:1fr 1fr;gap:10px}.level-card{min-height:125px;padding:16px}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:20px}.form-grid{grid-template-columns:1fr}}
+/* Annual attendance calendar */
+.attendance-calendar{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px;margin:16px 0}
+.calendar-month{border:1px solid var(--border,#dbe3ec);border-radius:12px;padding:10px;min-width:0}
+.calendar-month h4{margin:2px 0 10px;text-align:center}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calendar-week{margin-bottom:5px;text-align:center;color:var(--muted,#718096);font-size:12px}
+.calendar-day{min-width:0;min-height:42px;padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:1px solid transparent;border-radius:7px;font-size:12px}
+.calendar-day small{font-size:12px;font-weight:700;line-height:1}
+.calendar-day.present{background:#e8f7ed;color:#18733b}
+.calendar-day.absent{background:#fdeaea;color:#bd3030}
+.calendar-day.non-school,.calendar-empty{background:#f1f3f5;color:#9299a2}
+.calendar-day.selected{outline:2px solid var(--primary,#245b91);outline-offset:1px}
+.calendar-empty{min-height:42px;border-radius:7px}
+#attendance-details{margin-top:14px}
+.danger-text{color:#bd3030;font-weight:700}
