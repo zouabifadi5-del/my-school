@@ -294,6 +294,7 @@ function reportsPage(){
  $("#choose-restore").onclick=()=>$("#restore-backup-file").click();
  $("#restore-backup-file").onchange=async e=>{
   const file=e.target.files?.[0];if(!file)return;
+  let previous=null,swapped=false;
   try{
    if(file.size>10*1024*1024)throw new Error("حجم النسخة يتجاوز الحد المسموح (10 MB).");
    const parsed=JSON.parse(await file.text()),next=parsed?.data;
@@ -301,13 +302,12 @@ function reportsPage(){
    if(parsed?.app!=="My School"||parsed?.formatVersion!==1||!next||arrays.some(key=>!Array.isArray(next[key])))throw new Error("صيغة النسخة الاحتياطية غير معروفة أو ناقصة.");
    if(!next.levels.length)throw new Error("يجب أن تحتوي النسخة على مستوى دراسي واحد على الأقل.");
    if(!confirm("سيتم استبدال جميع بيانات المدرسة الحالية بالنسخة المؤرخة "+(parsed.exportedAt||"غير معروف")+". هل تريد المتابعة؟"))return;
-   const previous=data;
-   data=next;data.notes ||= [];data.subjectCatalog ||= [];
+   previous=data;data=next;data.notes ||= [];data.subjectCatalog ||= [];swapped=true;
    save();await cloudSyncQueue;
    if(cloudSyncPaused)throw new Error("لم يكتمل الحفظ المركزي. سجّل الخروج ثم أعد تحميل البيانات قبل المتابعة.");
    alert("تمت استعادة النسخة الاحتياطية ومزامنتها مع قاعدة البيانات المركزية.");
    reportsPage();
-  }catch(error){alert("تعذرت استعادة النسخة: "+error.message);}
+  }catch(error){if(swapped&&previous){data=previous;localStorage.setItem(KEY,JSON.stringify(previous));}alert("تعذرت استعادة النسخة: "+error.message);}
   finally{e.target.value="";}
  };
 }
