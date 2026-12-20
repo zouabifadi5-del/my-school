@@ -34,3 +34,5 @@ table{width:100%;border-collapse:collapse;background:white}th,td{text-align:righ
 .calendar-empty{min-height:42px;border-radius:7px}
 #attendance-details{margin-top:14px}
 .danger-text{color:#bd3030;font-weight:700}
+
+.teacher-card{padding:14px}.assignment-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #edf1f5;font-size:13px}#assessment-card,#notes-card{margin-top:18px}.teacher-card .list-row{border:0;padding:4px 0}
