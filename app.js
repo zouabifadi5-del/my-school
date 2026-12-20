@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const APP_VERSION="1.8.2";
+const APP_VERSION="1.8.3";
 const KEY="myschool.data.v1";
 const initial={version:1,levels:[1,2,3,4,5,6].map(n=>({id:"L"+n,name:"مستوى "+n,subjects:[]})),classes:[],students:[],terms:["الثلاثي الأول","الثلاثي الثاني","الثلاثي الثالث"],grades:[],attendance:[]};
 let data;try{data=JSON.parse(localStorage.getItem(KEY))||initial}catch{data=initial}
