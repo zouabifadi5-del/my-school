@@ -38,3 +38,37 @@ table{width:100%;border-collapse:collapse;background:white}th,td{text-align:righ
 .teacher-card{padding:14px}.assignment-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #edf1f5;font-size:13px}#assessment-card,#notes-card{margin-top:18px}.teacher-card .list-row{border:0;padding:4px 0}
 
 .role-options{display:grid;grid-template-columns:1fr;gap:10px;margin:18px 0}.role-option{display:flex;align-items:center;gap:13px;text-align:right;padding:14px;border:1px solid var(--border,#d8dee6);border-radius:14px;background:var(--surface,#fff);color:inherit;cursor:pointer}.role-option:hover{border-color:var(--primary,#4b9bd8)}.role-symbol{font-size:25px;min-width:36px}.role-option strong,.role-option small{display:block}.role-option small{color:var(--muted,#7b8794);margin-top:3px}.login-step-title{margin:18px 0 12px}.text-button{background:transparent;color:var(--primary,#2678b8);padding:6px 0}#credentials-step[hidden],#role-step[hidden]{display:none!important}
+
+/* Full illustrated welcome/login page */
+.app-shell.login-screen{max-width:none;padding:0;min-height:100vh;background:#edf4ff}
+.app-shell.login-screen .topbar,.app-shell.login-screen>footer{display:none}
+.app-shell.login-screen main{padding:0}
+.login-artboard{max-width:1120px;min-height:100vh;margin:auto;padding:22px 34px 0;overflow:hidden;background:radial-gradient(ellipse at top,#fff 0,#f5f8ff 68%,#e9f1ff 100%);display:flex;flex-direction:column}
+.login-brand{display:flex;align-items:center;justify-content:center;gap:25px;margin-bottom:22px;direction:ltr}
+.brand-lockup{display:flex;align-items:center;gap:12px;color:#092e75}.cap-mark{font-size:82px;line-height:1}
+.login-brand-name{font-size:clamp(38px,6vw,66px);font-weight:900;line-height:1;color:#092e75;letter-spacing:-2px}
+.login-brand-tag{font-size:clamp(14px,2.2vw,24px);font-style:italic;color:#123c86;margin-top:8px;white-space:nowrap}
+.brand-rule{height:2px;background:#234f91;opacity:.7;flex:1;max-width:210px}
+.login-welcome{background:linear-gradient(110deg,#123e80,#174c91);color:white;text-align:center;border-radius:32px;padding:20px 15px;margin-bottom:26px;box-shadow:0 9px 20px #16457b20}
+.login-welcome h1{font-size:clamp(26px,4vw,42px);margin:0 0 4px}.login-welcome p{margin:0;color:#d7e8ff;font-size:clamp(14px,2vw,22px);font-weight:600}
+.illustrated-roles{display:grid;gap:18px}
+.illustrated-role{direction:ltr;width:100%;min-height:150px;display:grid;grid-template-columns:150px 3px minmax(0,1fr) 70px;align-items:center;gap:20px;padding:12px 25px;border-radius:30px;background:#eff9f0;border:2px solid #16843c;color:#173b62;box-shadow:0 8px 15px #1c5b3520;text-align:right;transition:.15s}
+.illustrated-role:hover{transform:translateY(-2px);box-shadow:0 12px 20px #1c5b3528}
+.teacher-role{background:#edf5ff;border-color:#1474d4;box-shadow:0 8px 15px #1d5ca320}.parent-role{background:#f5efff;border-color:#7134bd;box-shadow:0 8px 15px #5a279520}
+.role-art{height:120px;display:grid;place-items:center;font-size:72px}.role-divider{height:110px;background:currentColor;opacity:.9}
+.role-copy{direction:rtl}.role-copy strong{display:block;font-size:clamp(25px,3.5vw,39px);font-weight:850;margin-bottom:5px}
+.manager-role .role-copy strong{color:#08612c}.teacher-role .role-copy strong{color:#064b9a}.parent-role .role-copy strong{color:#4b2380}
+.role-copy small{display:block;font-size:clamp(14px,2vw,21px);font-weight:600;color:#253b50}
+.role-arrow{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#12813a;color:white;font-size:40px;box-shadow:0 7px 14px #0c5c2a30}
+.teacher-role .role-arrow{background:#0872d8}.parent-role .role-arrow{background:#692bb8}
+.login-motto{text-align:center;color:#0d4e9a;font-size:clamp(19px,2.6vw,29px);font-weight:800;font-style:italic;margin:22px 0 8px}
+.school-scene{height:145px;min-height:120px;position:relative;margin:0 -34px;overflow:hidden;background:linear-gradient(#dceeff 0 65%,#a7d2ef 65%)}
+.school-building{position:absolute;z-index:1;bottom:12px;left:23%;width:54%;height:90px;background:#e8d4b7;border:4px solid #b58d68;box-shadow:0 5px 10px #48627b30;text-align:center}
+.school-roof{height:16px;background:#c8d5dc;border-bottom:4px solid #a58b70;margin:-16px -10px 12px}
+.school-windows{color:#397da5;font-size:24px;letter-spacing:5px;padding:8px}
+.school-door{position:absolute;bottom:0;left:45%;width:10%;height:38px;background:#9a704e;border:3px solid #f0e2cb}
+.tree{position:absolute;z-index:2;bottom:15px;font-size:76px}.tree-left{left:8%}.tree-right{right:8%}
+.bottom-wave{position:absolute;bottom:-17px;left:-3%;width:106%;height:45px;background:#0d4e9a;border-top:13px solid #f5bd22;border-radius:50% 50% 0 0}
+.credentials-panel{max-width:470px;width:100%;margin:10px auto 30px;padding:25px;background:white;border:1px solid #dce7f5;border-radius:24px;box-shadow:0 8px 25px #173b6215}
+.credentials-panel[hidden]{display:none!important}
+@media(max-width:650px){.login-artboard{padding:18px 14px 0}.login-brand{gap:8px}.brand-rule{max-width:35px}.cap-mark{font-size:54px}.login-brand-name{font-size:37px}.login-brand-tag{font-size:12px;margin-top:4px}.login-welcome{border-radius:22px;padding:16px 10px;margin-bottom:18px}.illustrated-roles{gap:12px}.illustrated-role{min-height:108px;grid-template-columns:76px 2px minmax(0,1fr) 42px;gap:9px;padding:8px 10px;border-radius:22px}.role-art{height:82px;font-size:47px}.role-divider{height:76px}.role-copy strong{font-size:20px}.role-copy small{font-size:12px;line-height:1.5}.role-arrow{width:39px;height:39px;font-size:25px}.login-motto{margin:16px 0 7px}.school-scene{margin:0 -14px;height:115px}.school-building{height:70px}.school-windows{font-size:17px}.tree{font-size:50px}}
