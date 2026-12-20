@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const APP_VERSION="1.10.2";
+const APP_VERSION="1.10.3";
 const API_BASE="https://my-school-api.zouabifadi5.workers.dev";
 const KEY="myschool.data.v1";
 const initial={version:1,levels:[1,2,3,4,5,6].map(n=>({id:"L"+n,name:"مستوى "+n,subjects:[]})),classes:[],students:[],terms:["الثلاثي الأول","الثلاثي الثاني","الثلاثي الثالث"],grades:[],attendance:[]};
@@ -23,6 +23,46 @@ const save=()=>{
  }
 }, id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const clearCloudSession=()=>{cloudToken=null;cloudRole=null;cloudSyncPaused=false;cloudRevision=0;};
+
+function normalizeLevelSubjects(){
+ let changed=false;
+ const normalizeName=value=>String(value||"").trim().toLowerCase();
+ for(const lv of (data.levels||[])){
+  const classIds=new Set((data.classes||[]).filter(c=>c.levelId===lv.id).map(c=>c.id));
+  const oldLevel=Array.isArray(lv.subjects)?lv.subjects:[];
+  const canonical=[],byName=new Map();
+  const addSubject=source=>{
+   const name=String(source?.name||"").trim(),key=normalizeName(name);
+   if(!key)return;
+   if(byName.has(key))return;
+   const subject={id:source.id||id(),name,coefficient:Number(source.coefficient||1)};
+   byName.set(key,subject);canonical.push(subject);
+  };
+  oldLevel.forEach(addSubject);
+  const levelStudents=(data.students||[]).filter(st=>classIds.has(st.classId));
+  levelStudents.forEach(st=>(Array.isArray(st.subjects)?st.subjects:[]).forEach(addSubject));
+  (data.teacherAssignments||[]).filter(as=>classIds.has(as.classId)).forEach(as=>addSubject({id:as.subjectId,name:as.subjectName,coefficient:1}));
+  for(const st of levelStudents){
+   const previous=Array.isArray(st.subjects)?st.subjects:[];
+   const remap=new Map();
+   previous.forEach(old=>{const subject=byName.get(normalizeName(old.name));if(subject&&old.id!==subject.id)remap.set(old.id,subject.id)});
+   if(remap.size){
+    for(const collection of [data.grades||[],data.attendance||[],data.assessments||[]]){
+     collection.forEach(record=>{if(record.studentId===st.id&&remap.has(record.subjectId)){record.subjectId=remap.get(record.subjectId);changed=true}});
+    }
+   }
+   const next=canonical.map(subject=>({...subject}));
+   if(JSON.stringify(previous)!==JSON.stringify(next)){st.subjects=next;changed=true}
+  }
+  if(JSON.stringify(oldLevel)!==JSON.stringify(canonical)){lv.subjects=canonical;changed=true}
+  (data.teacherAssignments||[]).filter(as=>classIds.has(as.classId)).forEach(as=>{
+   const subject=byName.get(normalizeName(as.subjectName));
+   if(subject&&as.subjectId!==subject.id){as.subjectId=subject.id;changed=true}
+  });
+ }
+ return changed;
+}
+
 // Move legacy level subjects into each student's own subject list, preserving grades and attendance.
 let subjectsMigrated=false;
 data.students.forEach(st=>{if(!Array.isArray(st.subjects)){const cl=data.classes.find(x=>x.id===st.classId),lv=data.levels.find(x=>x.id===cl?.levelId),map=new Map();st.subjects=(lv?.subjects||[]).map(sub=>{const fresh={...sub,id:id()};map.set(sub.id,fresh.id);return fresh});data.grades.forEach(g=>{if(g.studentId===st.id&&map.has(g.subjectId))g.subjectId=map.get(g.subjectId)});data.attendance.forEach(a=>{if(a.studentId===st.id&&map.has(a.subjectId))a.subjectId=map.get(a.subjectId)});subjectsMigrated=true}});
@@ -53,9 +93,10 @@ $("#login-form").onsubmit=async e=>{
   if(!state.data)throw new Error("لا توجد بيانات مدرسية في قاعدة البيانات المركزية");
   data=state.data;
   data.teachers ||= [];data.teacherAssignments ||= [];data.assessments ||= [];data.notes ||= [];data.subjectCatalog ||= [];
+  const subjectsNormalized=selectedRole==="manager"?normalizeLevelSubjects():false;
   cloudToken=auth.token;cloudRole=auth.role;cloudRevision=state.revision;cloudSyncPaused=false;
   localStorage.setItem(KEY,JSON.stringify(data));
-  if(selectedRole==="manager"){view.demoRole=null;go("home");return}
+  if(selectedRole==="manager"){if(subjectsNormalized){save();await cloudSyncQueue;if(cloudSyncPaused)throw new Error("تعذرت مزامنة توحيد مواد المستويات؛ أعد تسجيل الدخول قبل المتابعة.");}view.demoRole=null;go("home");return}
   if(selectedRole==="teacher"&&!(username==="admin"&&password==="admin")){view.teacherId=auth.userId;go("teacher-home");return}
   view.demoRole=selectedRole;go("demo-role");
  }catch(error){
