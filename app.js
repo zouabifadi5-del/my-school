@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const APP_VERSION="1.10.4";
+const APP_VERSION="1.10.5";
 const API_BASE="https://my-school-api.zouabifadi5.workers.dev";
 const KEY="myschool.data.v1";
 const initial={version:1,levels:[1,2,3,4,5,6].map(n=>({id:"L"+n,name:"مستوى "+n,subjects:[]})),classes:[],students:[],terms:["الثلاثي الأول","الثلاثي الثاني","الثلاثي الثالث"],grades:[],attendance:[]};
@@ -155,7 +155,9 @@ function demoRolePage(){
  }else{
   const st=data.students[0],c=st?data.classes.find(x=>x.id===st.classId):null,l=c?data.levels.find(x=>x.id===c.levelId):null;
   const roleName=role==="student"?"التلميذ":"وليّ الأمر";
-  const details=st?'<p><b>الاسم:</b> '+esc(st.name)+'</p><p><b>المستوى:</b> '+esc(l?.name||"غير محدد")+'</p><p><b>القسم:</b> '+esc(c?.name||"غير محدد")+'</p><p><b>المواد:</b> '+esc((st.subjects||[]).map(x=>x.name).join("، ")||"لا توجد مواد")+'</p><p><b>التقييمات:</b> '+data.assessments.filter(x=>x.studentId===st.id).length+'</p><p><b>الغيابات:</b> '+data.attendance.filter(x=>x.studentId===st.id&&x.status==="غائب").length+'</p>':'<div class="empty">لا يوجد تلميذ مسجل بعد. أضف تلميذاً من حساب المدير لتجربة هذه الواجهة.</div>';
+  const absences=st?data.attendance.filter(x=>x.studentId===st.id&&x.status==="غائب").sort((a,b)=>String(b.date).localeCompare(String(a.date))):[];
+  const rows=absences.map(x=>{const subject=(st.subjects||[]).find(y=>y.id===x.subjectId);return '<div class="list-row"><div><strong>'+esc(x.date||"تاريخ غير محدد")+'</strong><div class="muted small">المادة: '+esc(subject?.name||"غير محددة")+'</div></div><span class="danger-text">غائب</span></div>'}).join("");
+  const details=st?'<p><b>الاسم:</b> '+esc(st.name)+'</p><p><b>المستوى:</b> '+esc(l?.name||"غير محدد")+'</p><p><b>القسم:</b> '+esc(c?.name||"غير محدد")+'</p>'+(role==="parent"?'<section class="card"><h3>متابعة الغياب</h3><p><b>مجموع الغيابات المسجلة:</b> '+absences.length+'</p><div class="list">'+(rows||'<div class="empty">لا توجد غيابات مسجلة.</div>')+'</div><p class="muted small">يعرض كل غياب تاريخه والمادة المرتبطة به.</p></section>':'<p><b>المواد:</b> '+esc((st.subjects||[]).map(x=>x.name).join("، ")||"لا توجد مواد")+'</p><p><b>التقييمات:</b> '+data.assessments.filter(x=>x.studentId===st.id).length+'</p><p><b>الغيابات:</b> '+absences.length+'</p>'):'<div class="empty">لا يوجد تلميذ مرتبط بهذا الحساب بعد. أضف تلميذاً من حساب المدير لتجربة هذه الواجهة.</div>';
   shell('<h1>واجهة '+roleName+' — وضع الاختبار</h1><p class="muted">دخول تجريبي عام: admin / admin</p><section class="card"><h3>متابعة التلميذ</h3>'+details+'</section><button class="secondary" id="demo-back">تسجيل الخروج</button>');
  }
  $("#demo-back").onclick=()=>{view.demoRole=null;clearCloudSession();go("login")};
