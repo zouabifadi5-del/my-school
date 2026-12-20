@@ -1,6 +1,7 @@
 (()=>{
 "use strict";
-const APP_VERSION="1.8.3";
+const APP_VERSION="1.9.0";
+const API_BASE="https://my-school-api.zouabifadi5.workers.dev";
 const KEY="myschool.data.v1";
 const initial={version:1,levels:[1,2,3,4,5,6].map(n=>({id:"L"+n,name:"مستوى "+n,subjects:[]})),classes:[],students:[],terms:["الثلاثي الأول","الثلاثي الثاني","الثلاثي الثالث"],grades:[],attendance:[]};
 let data;try{data=JSON.parse(localStorage.getItem(KEY))||initial}catch{data=initial}
@@ -8,7 +9,20 @@ data.teachers ||= [];data.teacherAssignments ||= [];data.assessments ||= [];data
 let view={page:"login",levelId:null,classId:null,studentId:null};
 
 const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const save=()=>localStorage.setItem(KEY,JSON.stringify(data)), id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+let cloudToken=null,cloudRole=null,cloudRevision=0,cloudSyncQueue=Promise.resolve(),cloudSyncPaused=false;
+const save=()=>{
+ localStorage.setItem(KEY,JSON.stringify(data));
+ if(cloudRole==="manager"&&cloudToken&&!cloudSyncPaused){
+  const snapshot=JSON.stringify(data);
+  cloudSyncQueue=cloudSyncQueue.then(async()=>{
+   const response=await fetch(API_BASE+"/api/state",{method:"PUT",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cloudToken},body:JSON.stringify({data:JSON.parse(snapshot),revision:cloudRevision})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"تعذر مزامنة البيانات مع الخادم");
+   cloudRevision=result.revision;
+  }).catch(error=>{cloudSyncPaused=true;console.error("My School cloud sync:",error);alert("تعذرت مزامنة التغييرات مع قاعدة البيانات المركزية. لم تُحذف بياناتك المحلية. سجّل الدخول مجدداً وأعد تحميل البيانات قبل متابعة التعديل. التفاصيل: "+error.message)});
+ }
+}, id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const clearCloudSession=()=>{cloudToken=null;cloudRole=null;cloudSyncPaused=false;cloudRevision=0;};
 // Move legacy level subjects into each student's own subject list, preserving grades and attendance.
 let subjectsMigrated=false;
 data.students.forEach(st=>{if(!Array.isArray(st.subjects)){const cl=data.classes.find(x=>x.id===st.classId),lv=data.levels.find(x=>x.id===cl?.levelId),map=new Map();st.subjects=(lv?.subjects||[]).map(sub=>{const fresh={...sub,id:id()};map.set(sub.id,fresh.id);return fresh});data.grades.forEach(g=>{if(g.studentId===st.id&&map.has(g.subjectId))g.subjectId=map.get(g.subjectId)});data.attendance.forEach(a=>{if(a.studentId===st.id&&map.has(a.subjectId))a.subjectId=map.get(a.subjectId)});subjectsMigrated=true}});
@@ -16,7 +30,7 @@ if(subjectsMigrated)save();
 function nextStudentCode(){let used=new Set(data.students.map(s=>String(s.code||"").trim().toUpperCase()).filter(Boolean));let max=0;data.students.forEach(s=>{let m=String(s.code||"").match(/^MS-(\\d+)$/i);if(m)max=Math.max(max,Number(m[1]))});let n=max+1,code;do{code="MS-"+String(n++).padStart(6,"0")}while(used.has(code));return code}
 let repairedCodes=false,seenCodes=new Set();data.students.forEach(s=>{let code=String(s.code||"").trim(),key=code.toUpperCase();if(!code||seenCodes.has(key)){s.code=nextStudentCode();key=s.code.toUpperCase();repairedCodes=true}seenCodes.add(key)});if(repairedCodes)save();
 const level=()=>data.levels.find(x=>x.id===view.levelId), cls=()=>data.classes.find(x=>x.id===view.classId), pupil=()=>data.students.find(x=>x.id===view.studentId);
-function shell(html){document.querySelector(".app-shell").classList.toggle("login-screen",view.page==="login");$("#main").innerHTML=html;const backTargets={home:"login",level:"home",class:"level",student:"class",subjects:"level",teachers:"home",reports:"home","teacher-home":"login","demo-role":"login"};const backTarget=backTargets[view.page]||"login";$("#header-actions").innerHTML=view.page==="login"?"":'<span class="app-version" style="font-size:12px;color:#64748b;align-self:center;white-space:nowrap">v'+APP_VERSION+'</span><button class="secondary" id="go-back">↩ رجوع</button><button class="secondary" id="logout">تسجيل الخروج</button>';$("#go-back")?.addEventListener("click",()=>go(backTarget));$("#logout")?.addEventListener("click",()=>go("login"))}
+function shell(html){document.querySelector(".app-shell").classList.toggle("login-screen",view.page==="login");$("#main").innerHTML=html;const backTargets={home:"login",level:"home",class:"level",student:"class",subjects:"level",teachers:"home",reports:"home","teacher-home":"login","demo-role":"login"};const backTarget=backTargets[view.page]||"login";$("#header-actions").innerHTML=view.page==="login"?"":'<span class="app-version" style="font-size:12px;color:#64748b;align-self:center;white-space:nowrap">v'+APP_VERSION+'</span><button class="secondary" id="go-back">↩ رجوع</button><button class="secondary" id="logout">تسجيل الخروج</button>';$("#go-back")?.addEventListener("click",()=>{if(backTarget==="login")clearCloudSession();go(backTarget)});$("#logout")?.addEventListener("click",()=>{clearCloudSession();go("login")})}
 function go(page){view.page=page;view.query="";render()}
 function render(){if(view.page==="login")return login();if(view.page==="home")return home();if(view.page==="level")return levelPage();if(view.page==="class")return classPage();if(view.page==="student")return studentPage();if(view.page==="subjects")return subjectsPage();if(view.page==="teachers")return teachersPage();if(view.page==="teacher-home")return teacherHome();if(view.page==="demo-role")return demoRolePage();if(view.page==="reports")return reportsPage()}
 let selectedRole="";
@@ -24,7 +38,32 @@ function login(){shell('<section class="login-artboard"><header class="login-bra
 const roleNames={manager:"المدير العام",teacher:"المعلّم",student:"التلميذ",parent:"وليّ الأمر"};
 document.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>{selectedRole=b.dataset.role;$("#role-step").hidden=true;$("#credentials-step").hidden=false;$("#chosen-role-title").textContent="الدخول بصفة: "+roleNames[selectedRole];$("#login-id-label").textContent=selectedRole==="parent"?"رقم التلميذ (6 أرقام)":selectedRole==="teacher"?"رقم المعلّم (7 أرقام)":"اسم المستخدم";$("#username").placeholder=selectedRole==="parent"?"أدخل رقم التلميذ":selectedRole==="teacher"?"أدخل رقم المعلّم":"أدخل اسم المستخدم";$("#username").inputMode=(selectedRole==="parent"||selectedRole==="teacher")?"numeric":"text";$("#username").maxLength=selectedRole==="parent"?6:selectedRole==="teacher"?7:64;$("#login-help").textContent=selectedRole==="manager"?"بيانات تجريبية للمدير: admin / admin":selectedRole==="teacher"?"أدخل رقم المعلّم وكلمة المرور الممنوحين لك.":"سيتم تفعيل حسابات الأولياء لاحقاً.";});
 $("#change-role").onclick=()=>{$("#credentials-step").hidden=true;$("#role-step").hidden=false;$("#login-error").textContent="";};
-$("#login-form").onsubmit=async e=>{e.preventDefault();const username=$("#username").value.trim(),password=$("#password").value;if(username==="admin"&&password==="admin"){view.demoRole=selectedRole;if(selectedRole==="manager"){go("home");return}go("demo-role");return}if(selectedRole==="teacher"){const t=data.teachers.find(x=>String(x.code)===username);if(t?.passwordSalt&&t?.passwordHash){const hash=await hashTeacherPassword(password,t.passwordSalt);if(hash===t.passwordHash){view.teacherId=t.id;go("teacher-home");return}}}$("#login-error").textContent=selectedRole==="manager"?"بيانات الدخول غير صحيحة":selectedRole==="teacher"?"رقم المعلّم أو كلمة المرور غير صحيحة.":"تسجيل الدخول لهذا النوع غير مفعّل بعد."};
+$("#login-form").onsubmit=async e=>{
+ e.preventDefault();
+ const username=$("#username").value.trim(),password=$("#password").value,submit=$("#login-form").querySelector("button[type=submit],button:not([type])");
+ $("#login-error").textContent="";
+ if(submit){submit.disabled=true;submit.textContent="جارٍ تسجيل الدخول..."}
+ try{
+  const loginResponse=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:selectedRole,username,password})});
+  const auth=await loginResponse.json().catch(()=>({}));
+  if(!loginResponse.ok)throw new Error(auth.error||"تعذر تسجيل الدخول");
+  const stateResponse=await fetch(API_BASE+"/api/state",{headers:{"Authorization":"Bearer "+auth.token}});
+  const state=await stateResponse.json().catch(()=>({}));
+  if(!stateResponse.ok)throw new Error(state.error||"تعذر تحميل بيانات المدرسة المركزية");
+  if(!state.data)throw new Error("لا توجد بيانات مدرسية في قاعدة البيانات المركزية");
+  data=state.data;
+  data.teachers ||= [];data.teacherAssignments ||= [];data.assessments ||= [];data.notes ||= [];data.subjectCatalog ||= [];
+  cloudToken=auth.token;cloudRole=auth.role;cloudRevision=state.revision;cloudSyncPaused=false;
+  localStorage.setItem(KEY,JSON.stringify(data));
+  if(selectedRole==="manager"){view.demoRole=null;go("home");return}
+  if(selectedRole==="teacher"&&!(username==="admin"&&password==="admin")){view.teacherId=auth.userId;go("teacher-home");return}
+  view.demoRole=selectedRole;go("demo-role");
+ }catch(error){
+  $("#login-error").textContent=error.message||"تعذر الاتصال بقاعدة البيانات المركزية";
+ }finally{
+  if(submit){submit.disabled=false;submit.textContent="تسجيل الدخول"}
+ }
+};
 }
 function home(){shell('<div class="page-head"><div><h1>لوحة إدارة المدرسة</h1><p class="muted">مدرسة واحدة · إدارة المستويات والأقسام والمعلمين والتلاميذ</p></div><div class="actions"><button id="open-teachers">إدارة المعلمين</button><button class="secondary" id="open-reports">التقارير والإحصاءات</button><button class="secondary" id="export-backup">تنزيل نسخة احتياطية</button></div></div><div class="stats"><div class="stat">المعلمون<strong>'+data.teachers.length+'</strong></div><div class="stat">الأقسام<strong>'+data.classes.length+'</strong></div><div class="stat">التلاميذ<strong>'+data.students.length+'</strong></div></div><div class="grid">'+data.levels.map(l=>'<button class="card level-card" data-level="'+l.id+'"><span class="level-num">'+l.name+'</span><span class="level-title">'+l.name+'</span><span class="muted small">'+data.classes.filter(c=>c.levelId===l.id).length+' أقسام</span></button>').join("")+'</div>');document.querySelectorAll("[data-level]").forEach(b=>b.onclick=()=>{view.levelId=b.dataset.level;go("level")});$("#open-teachers").onclick=()=>go("teachers");$("#open-reports").onclick=()=>go("reports");$("#export-backup").onclick=exportBackup}
 function levelPage(){let l=level();if(!l)return go("home");let cs=data.classes.filter(c=>c.levelId===l.id);shell('<div class="breadcrumb"><a id="back-home">المستويات</a> / '+esc(l.name)+'</div><div class="page-head"><div><h1>'+esc(l.name)+'</h1><p class="muted">إدارة الأقسام والتلاميذ</p></div><div class="actions"><button id="add-class">＋ إضافة قسم</button></div></div><div class="stats"><div class="stat">الأقسام<strong>'+cs.length+'</strong></div><div class="stat">التلاميذ<strong>'+data.students.filter(s=>cs.some(c=>c.id===s.classId)).length+'</strong></div></div><div class="list">'+(cs.length?cs.map(c=>'<div class="list-row"><strong>'+esc(c.name)+'</strong><div class="row-actions"><button data-open="'+c.id+'">فتح القسم</button><button class="danger" data-del="'+c.id+'">حذف</button></div></div>').join(""):'<div class="empty">لا توجد أقسام بعد. أضف القسم الأول.</div>')+'</div>');$("#back-home").onclick=()=>go("home");$("#add-class").onclick=()=>{let n=prompt("اسم القسم:","القسم "+(cs.length+1));if(n?.trim()){data.classes.push({id:id(),levelId:l.id,name:n.trim()});save();render()}};document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{view.classId=b.dataset.open;go("class")});document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{let cid=b.dataset.del;if(confirm("حذف القسم وتلاميذه؟")){data.students=data.students.filter(s=>s.classId!==cid);data.classes=data.classes.filter(c=>c.id!==cid);data.grades=data.grades.filter(g=>data.students.some(s=>s.id===g.studentId));save();render()}})}
@@ -79,7 +118,7 @@ function demoRolePage(){
   const details=st?'<p><b>الاسم:</b> '+esc(st.name)+'</p><p><b>المستوى:</b> '+esc(l?.name||"غير محدد")+'</p><p><b>القسم:</b> '+esc(c?.name||"غير محدد")+'</p><p><b>المواد:</b> '+esc((st.subjects||[]).map(x=>x.name).join("، ")||"لا توجد مواد")+'</p><p><b>التقييمات:</b> '+data.assessments.filter(x=>x.studentId===st.id).length+'</p><p><b>الغيابات:</b> '+data.attendance.filter(x=>x.studentId===st.id&&x.status==="غائب").length+'</p>':'<div class="empty">لا يوجد تلميذ مسجل بعد. أضف تلميذاً من حساب المدير لتجربة هذه الواجهة.</div>';
   shell('<h1>واجهة '+roleName+' — وضع الاختبار</h1><p class="muted">دخول تجريبي عام: admin / admin</p><section class="card"><h3>متابعة التلميذ</h3>'+details+'</section><button class="secondary" id="demo-back">تسجيل الخروج</button>');
  }
- $("#demo-back").onclick=()=>{view.demoRole=null;go("login")};
+ $("#demo-back").onclick=()=>{view.demoRole=null;clearCloudSession();go("login")};
 }
 function teacherHome(){
  const t=data.teachers.find(x=>x.id===view.teacherId);if(!t)return go("login");
