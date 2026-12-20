@@ -9,17 +9,19 @@ data.teachers ||= [];data.teacherAssignments ||= [];data.assessments ||= [];data
 let view={page:"login",levelId:null,classId:null,studentId:null,teacherClassId:null,teacherSubjectId:null};
 
 const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let cloudToken=null,cloudRole=null,cloudRevision=0,cloudSyncQueue=Promise.resolve(),cloudSyncPaused=false;
+let cloudToken=null,cloudRole=null,cloudRevision=0,cloudSyncQueue=Promise.resolve(),cloudSyncPaused=false;let cloudSyncLabel="";
+const setSyncStatus=value=>{cloudSyncLabel=value;const el=document.querySelector("#cloud-sync-status");if(el)el.textContent=value;};
 const save=()=>{
  localStorage.setItem(KEY,JSON.stringify(data));
  if(cloudRole==="manager"&&cloudToken&&!cloudSyncPaused){
+  setSyncStatus("جارٍ الحفظ سحابياً...");
   const snapshot=JSON.stringify(data);
   cloudSyncQueue=cloudSyncQueue.then(async()=>{
    const response=await fetch(API_BASE+"/api/state",{method:"PUT",headers:{"Content-Type":"application/json","Authorization":"Bearer "+cloudToken},body:JSON.stringify({data:JSON.parse(snapshot),revision:cloudRevision})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(result.error||"تعذر مزامنة البيانات مع الخادم");
-   cloudRevision=result.revision;
-  }).catch(error=>{cloudSyncPaused=true;console.error("My School cloud sync:",error);alert("تعذرت مزامنة التغييرات مع قاعدة البيانات المركزية. لم تُحذف بياناتك المحلية. سجّل الدخول مجدداً وأعد تحميل البيانات قبل متابعة التعديل. التفاصيل: "+error.message)});
+   cloudRevision=result.revision;setSyncStatus("تم الحفظ سحابياً");
+  }).catch(error=>{cloudSyncPaused=true;setSyncStatus("تعذرت المزامنة — أوقفنا الحفظ لحماية البيانات");console.error("My School cloud sync:",error);alert("تعذرت مزامنة التغييرات مع قاعدة البيانات المركزية. لم تُحذف بياناتك المحلية. سجّل الدخول مجدداً وأعد تحميل البيانات قبل متابعة التعديل. التفاصيل: "+error.message)});
  }
 }, id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const clearCloudSession=()=>{cloudToken=null;cloudRole=null;cloudSyncPaused=false;cloudRevision=0;};
@@ -70,7 +72,7 @@ if(subjectsMigrated)save();
 function nextStudentCode(){let used=new Set(data.students.map(s=>String(s.code||"").trim().toUpperCase()).filter(Boolean));let max=0;data.students.forEach(s=>{let m=String(s.code||"").match(/^MS-(\\d+)$/i);if(m)max=Math.max(max,Number(m[1]))});let n=max+1,code;do{code="MS-"+String(n++).padStart(6,"0")}while(used.has(code));return code}
 let repairedCodes=false,seenCodes=new Set();data.students.forEach(s=>{let code=String(s.code||"").trim(),key=code.toUpperCase();if(!code||seenCodes.has(key)){s.code=nextStudentCode();key=s.code.toUpperCase();repairedCodes=true}seenCodes.add(key)});if(repairedCodes)save();
 const level=()=>data.levels.find(x=>x.id===view.levelId), cls=()=>data.classes.find(x=>x.id===view.classId), pupil=()=>data.students.find(x=>x.id===view.studentId);
-function shell(html){document.querySelector(".app-shell").classList.toggle("login-screen",view.page==="login");$("#main").innerHTML=html;const backTargets={home:"login",level:"home",class:"level",student:"class",subjects:"level",teachers:"home",reports:"home","teacher-home":"login","demo-role":"login"};const backTarget=backTargets[view.page]||"login";$("#header-actions").innerHTML=view.page==="login"?"":'<button class="secondary" id="go-back">↩ رجوع</button><button class="secondary" id="logout">تسجيل الخروج</button>';$("#go-back")?.addEventListener("click",()=>{if(backTarget==="login")clearCloudSession();go(backTarget)});$("#logout")?.addEventListener("click",()=>{clearCloudSession();go("login")})}
+function shell(html){document.querySelector(".app-shell").classList.toggle("login-screen",view.page==="login");$("#main").innerHTML=html;const backTargets={home:"login",level:"home",class:"level",student:"class",subjects:"level",teachers:"home",reports:"home","teacher-home":"login","demo-role":"login"};const backTarget=backTargets[view.page]||"login";$("#header-actions").innerHTML=view.page==="login"?"":(cloudRole==="manager"?'<span id="cloud-sync-status" class="muted small" style="align-self:center;max-width:220px">'+esc(cloudSyncLabel||"متصل")+'</span>':"")+'<button class="secondary" id="go-back">↩ رجوع</button><button class="secondary" id="logout">تسجيل الخروج</button>';$("#go-back")?.addEventListener("click",()=>{if(backTarget==="login")clearCloudSession();go(backTarget)});$("#logout")?.addEventListener("click",()=>{clearCloudSession();go("login")})}
 function go(page){view.page=page;view.query="";render()}
 function render(){if(view.page==="login")return login();if(view.page==="home")return home();if(view.page==="students")return studentsPage();if(view.page==="level")return levelPage();if(view.page==="class")return classPage();if(view.page==="student")return studentPage();if(view.page==="subjects")return subjectsPage();if(view.page==="teachers")return teachersPage();if(view.page==="teacher-home")return teacherHome();if(view.page==="teacher-class")return teacherClassPage();if(view.page==="demo-role")return demoRolePage();if(view.page==="reports")return reportsPage()}
 let selectedRole="";
@@ -94,7 +96,7 @@ $("#login-form").onsubmit=async e=>{
   data=state.data;
   data.teachers ||= [];data.teacherAssignments ||= [];data.assessments ||= [];data.notes ||= [];data.subjectCatalog ||= [];
   const subjectsNormalized=selectedRole==="manager"?normalizeLevelSubjects():false;
-  cloudToken=auth.token;cloudRole=auth.role;cloudRevision=state.revision;cloudSyncPaused=false;
+  cloudToken=auth.token;cloudRole=auth.role;cloudRevision=state.revision;cloudSyncPaused=false;cloudSyncLabel="تم تحميل البيانات المركزية";
   localStorage.setItem(KEY,JSON.stringify(data));
   if(selectedRole==="manager"){if(subjectsNormalized){save();await cloudSyncQueue;if(cloudSyncPaused)throw new Error("تعذرت مزامنة توحيد مواد المستويات؛ أعد تسجيل الدخول قبل المتابعة.");}view.demoRole=null;go("home");return}
   if(selectedRole==="teacher"&&!(username==="admin"&&password==="admin")){view.teacherId=auth.userId;go("teacher-home");return}
